@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { database, DESIGNATED_MEDICAL_EVENTS, LAST_DLP, MEDIA_STORY, PRODUCTS, QUARTERS, productById, type Case } from './domain/database'
+import { allCases, dataEnd, DESIGNATED_MEDICAL_EVENTS, LAST_DLP, MEDIA_STORY, PRODUCTS, screenableQuarters, productById, type Case } from './domain/database'
 import { fmt, screen, trend, type Row } from './domain/stats'
 import { ACTIONS, NOT_VALIDATED_REASONS, OUTCOMES, VALIDATED_REASONS, caseSeries, checkSignals, isDME, isListed, labellingSignal, newSignal, signalsFile, type Action, type Signal } from './domain/signals'
 import { LESSONS, QUESTIONS } from './domain/learn'
@@ -57,7 +57,7 @@ export default function App() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Signal Detection Lab</h1>
-          <p className="text-sm text-muted-foreground">Screen a practice safety database, then take signals from flag to decision. Fictional products and cases; SMD {SMD_VERSION}, not MedDRA.</p>
+          <p className="text-sm text-muted-foreground">Screen a practice safety database, then take signals from flag to decision. Fictional products and cases; SMD {SMD_VERSION}, not MedDRA. Data to {dataEnd()}: fixed to {LAST_DLP} (the missions use that date), then extended by itself to the end of the last full month, one seeded quarter at a time.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={btn} onClick={() => download(`signal-lab-project-${today()}.json`, { ...project, savedUtc: new Date().toISOString() })}>Export project</button>
@@ -101,7 +101,7 @@ function Screening({ productId, setProductId, dlp, setDlp, rows, pt, setPt, open
   const product = productById(productId)
   const shown = rows.filter((r) => !onlyFlagged || r.evans || r.rorFlag)
   const dme = rows.filter((r) => isDME(r.pt))
-  const totalCases = useMemo(() => database().filter((c) => c.productId === productId && c.received <= dlp).length, [productId, dlp])
+  const totalCases = useMemo(() => allCases().filter((c) => c.productId === productId && c.received <= dlp).length, [productId, dlp])
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section className={panel}>
@@ -113,7 +113,7 @@ function Screening({ productId, setProductId, dlp, setDlp, rows, pt, setPt, open
           </label>
           <label className="flex flex-col gap-1">Data lock point
             <select className={field} value={dlp} onChange={(e) => setDlp(e.target.value)}>
-              {QUARTERS.map((q) => <option key={q.id} value={q.end}>{q.end} ({q.id})</option>)}
+              {screenableQuarters().map((q) => <option key={q.id} value={q.end}>{q.end} ({q.id}){q.end === LAST_DLP ? ' (missions)' : ''}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Flagged only</label>
@@ -196,7 +196,7 @@ function TrendChart({ data }: { data: ReturnType<typeof trend> }) {
 // ---- case series ------------------------------------------------------------------------------
 
 function Cases({ productId, dlp, pt, setPt, rows, open }: { productId: string; dlp: string; pt: string | null; setPt: (s: string) => void; rows: Row[]; open: (pt: string, s: Signal['source']) => void }) {
-  const cases = useMemo(() => (pt ? database().filter((c) => c.productId === productId && c.pt === pt && c.received <= dlp) : []), [productId, pt, dlp])
+  const cases = useMemo(() => (pt ? allCases().filter((c) => c.productId === productId && c.pt === pt && c.received <= dlp) : []), [productId, pt, dlp])
   const s = useMemo(() => caseSeries(cases), [cases])
   const dupIds = new Set(s.possibleDuplicates.flat())
   const stat = (label: string, v: string | number) => <div className="rounded-md bg-secondary px-3 py-2"><div className="text-xs text-muted-foreground">{label}</div><div className="font-semibold">{v}</div></div>

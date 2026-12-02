@@ -84,3 +84,22 @@ describe('files and storage', () => {
   })
   test('quiz answers are in range', () => { for (const q of QUESTIONS) expect(q.answer).toBeLessThan(q.options.length) })
 })
+
+describe('automatic extension', () => {
+  test('fixed cases unchanged; later ends only add', async () => {
+    const { allCases, dataEnd, screenableQuarters, setToday } = await import('../src/domain/database')
+    const a = allCases('2026-11-30'), b = allCases('2027-07-31')
+    expect(a.filter((c) => c.received <= LAST_DLP).length).toBe(8634)
+    expect(b.filter((c) => c.received <= '2026-11-30').map((c) => c.id)).toEqual(a.map((c) => c.id))
+    expect(new Set(b.map((c) => c.id)).size).toBe(b.length)
+    expect(dataEnd('2026-12-02')).toBe('2026-11-30')
+    expect(screenableQuarters('2026-11-30').at(-1)?.id).toBe('2026-Q3')
+    expect(screenableQuarters('2027-01-31').at(-1)?.id).toBe('2026-Q4')
+    setToday('2027-08-10'); expect(screen('ostrevia', { to: LAST_DLP }, null).find((r) => r.pt === 'Heart muscle infarction')?.a).toBe(15); setToday(null)
+  })
+  test('the planner generates the same extension cases', async () => {
+    const lab = await import('../src/domain/database')
+    const q = lab.extensionQuarters('2027-01-15')[0]
+    expect(lab.extensionQuarter('ostrevia', q)[0].id).toMatch(/^OST-2026-1\d{5}$/)
+  })
+})

@@ -11,7 +11,7 @@
 // sqrt(1/a + 1/b + 1/c + 1/d). A common rule flags a pair whose lower bound is above 1 with a ≥ 3.
 // GVP Module IX Addendum I describes these thresholds as choices, not fixed rules: a statistical
 // flag only says a pair needs a look; it is not a signal until someone validates it.
-import { database, QUARTERS, type Case } from './database'
+import { allCases, screenableQuarters, type Case } from './database'
 
 export interface Window { from?: string; to: string }
 export interface Row {
@@ -24,7 +24,7 @@ const inWindow = (c: Case, w: Window) => c.received <= w.to && (!w.from || c.rec
 
 export interface Options { seriousOnly?: boolean; excludeDuplicates?: boolean }
 
-export function screen(productId: string, cumulative: Window, interval: Window | null, opts: Options = {}, cases: Case[] = database()): Row[] {
+export function screen(productId: string, cumulative: Window, interval: Window | null, opts: Options = {}, cases: Case[] = allCases()): Row[] {
   const pool = cases.filter((c) => inWindow(c, cumulative) && (!opts.seriousOnly || c.serious) && (!opts.excludeDuplicates || !c.dupOf))
   const n = pool.length
   const byPair = new Map<string, Case[]>(), product = pool.filter((c) => c.productId === productId).length
@@ -56,7 +56,7 @@ export function screen(productId: string, cumulative: Window, interval: Window |
 
 /** Cumulative ROR and its lower bound at each quarter end: how a signal emerges over time. */
 export function trend(productId: string, pt: string, opts: Options = {}) {
-  return QUARTERS.map((q) => {
+  return screenableQuarters().map((q) => {
     const row = screen(productId, { to: q.end }, null, opts).find((r) => r.pt === pt)
     return { quarter: q.id, end: q.end, a: row?.a ?? 0, ror: row?.ror ?? null, rorLow: row?.rorLow ?? null, flagged: !!row && (row.evans || row.rorFlag) }
   })

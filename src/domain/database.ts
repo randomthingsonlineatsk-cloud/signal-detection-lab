@@ -191,3 +191,75 @@ export function database(): Case[] {
 }
 
 export function quarterOf(date: string) { return QUARTERS.find((q) => date >= q.start && date <= q.end)?.id ?? null }
+
+// ---- automatic extension ------------------------------------------------------------------------
+// The fixed database above ends on 30 September 2026 and never changes, so every count, statistic
+// and answer key up to that date stays the same. After it, each new quarter is generated from its
+// own seed (product + quarter), so a quarter's cases are the same on every machine and on every day,
+// and adding a quarter never changes an earlier one. Case numbers start at 100000 so they never
+// clash with the fixed cases. Ostrevia's myocardial infarction signal keeps running at about three
+// serious cases a quarter.
+const seedOf = (s: string) => { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) } return x >>> 0 }
+const quarterEnd = (start: string) => { const [y, m] = start.split('-').map(Number); return new Date(Date.UTC(y, m + 2, 0)).toISOString().slice(0, 10) }
+
+/** Generated quarters after the fixed database, up to the quarter that holds `until` (at most 40 quarters). */
+export function extensionQuarters(until: string): { id: string; start: string; end: string; index: number }[] {
+  const out: { id: string; start: string; end: string; index: number }[] = []
+  let start = addDays(LAST_DLP, 1), index = QUARTERS.length
+  while (start <= until && out.length < 40) {
+    const end = quarterEnd(start), [y, m] = start.split('-').map(Number)
+    out.push({ id: `${y}-Q${(m + 2) / 3}`, start, end, index })
+    start = addDays(end, 1); index++
+  }
+  return out
+}
+
+const extCache = new Map<string, Case[]>()
+/** The generated cases of one product in one extension quarter (whole quarter; callers cut at their data end). */
+export function extensionQuarter(productId: string, q: { id: string; start: string; end: string; index: number }): Case[] {
+  const key = `${productId}|${q.id}`
+  const hit = extCache.get(key); if (hit) return hit
+  const p = productById(productId), r = rng(seedOf(key))
+  const weights: [string, number][] = Object.entries({ ...COMMON }).map(([k, v]) => [k, v + (p.boosts[k] ?? 0)])
+  for (const [k, v] of Object.entries(p.boosts)) if (!(k in COMMON)) weights.push([k, v])
+  const since = QUARTERS.findIndex((x) => x.end >= p.launched)
+  const count = Math.max(0, Math.round(p.base + p.growth * (q.index - since) + (r() - 0.5) * 6))
+  const span = daysBetween(q.start, q.end), base = 100000 + q.index * 1000
+  const out: Case[] = []
+  for (let i = 0; i < count; i++) out.push(makeCase(p, pick(r, weights), addDays(q.start, Math.floor(r() * (span + 1))), r, base + i))
+  if (productId === 'ostrevia') for (let i = 0; i < 3; i++) {
+    const d = addDays(q.start, 12 + i * 29)
+    out.push(makeCase(p, 'Heart muscle infarction', d, r, base + 900 + i, {
+      serious: true, outcome: i === 2 && q.index % 2 === 0 ? 'fatal' : 'recovering', reporter: 'healthcare professional', source: 'spontaneous',
+      age: 58 + ((q.index * 5 + i * 7) % 17), sex: i % 2 ? 'female' : 'male', tto: 90 + ((q.index * 31 + i * 43) % 280), dechallenge: 'not applicable', rechallenge: 'unknown',
+      confounders: i === 1 ? [] : ['hypertension'], complete: true,
+    }))
+  }
+  out.sort((a, b) => a.received.localeCompare(b.received) || a.id.localeCompare(b.id))
+  extCache.set(key, out)
+  return out
+}
+
+/** Every case of the fixed database plus the generated quarters, received up to `until`. */
+export function casesUntil(until: string, productIds?: string[]): Case[] {
+  const fixed = database().filter((c) => c.received <= until && (!productIds || productIds.includes(c.productId)))
+  const ids = productIds ?? PRODUCTS.map((p) => p.id)
+  const ext = extensionQuarters(until).flatMap((q) => ids.flatMap((id) => extensionQuarter(id, q))).filter((c) => c.received <= until)
+  return [...fixed, ...ext]
+}
+
+// ---- the moving data end ------------------------------------------------------------------------
+const LIMIT = '2035-12-31'
+let clock: string | null = null
+/** For tests and demonstrations: pretend today is another date (null = the real date). */
+export function setToday(d: string | null) { clock = d }
+/** The database holds cases up to the last day of the previous month, worked out each time the app opens; never before the fixed end. */
+export function dataEnd(now = clock ?? new Date().toISOString().slice(0, 10)): string {
+  const [y, m] = now.split('-').map(Number)
+  const end = new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10)
+  return end < LAST_DLP ? LAST_DLP : end > LIMIT ? LIMIT : end
+}
+/** Every case up to the data end: the fixed database plus the generated quarters. */
+export const allCases = (end = dataEnd()) => casesUntil(end)
+/** Quarters that can be screened: the fixed ones plus every generated quarter that has ended by the data end. */
+export const screenableQuarters = (end = dataEnd()) => [...QUARTERS, ...extensionQuarters(end).filter((q) => q.end <= end).map(({ id, start, end: e }) => ({ id, start, end: e }))]

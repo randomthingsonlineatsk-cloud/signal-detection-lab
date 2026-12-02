@@ -8,6 +8,14 @@ for action, to closure. Everything runs in the browser; nothing is sent anywhere
 September 2026), generated from a fixed seed so every count and mission answer is the same on
 every machine. Event terms use the app-made Study Medical Dictionary (SMD 1.1), not MedDRA.
 
+## A database that extends itself
+
+The cases up to 30 September 2026 are fixed, so every mission answer stays the same. After that,
+each time the app opens it adds the cases received up to the end of the last full month, one quarter
+at a time, each from its own seed: the same date gives the same cases on every machine, and a new
+quarter never changes an earlier one. A quarter can be screened once it has ended. The Aggregate
+Report Planner uses the same generator, so both apps hold the same Ostrevia cases with the same IDs.
+
 ## What is in it
 
 - **Screening**: PRR with chi-squared (Yates) and the Evans criteria; ROR with a 95% confidence
