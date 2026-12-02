@@ -1,0 +1,17 @@
+Signal Detection Lab
+Copyright 2026 Khan Gulrez Shagufa Fazal Ahmed
+
+This product is licensed under the Apache License, Version 2.0.
+
+All products, companies, people, case reports and signals in this software are fictional and
+for training only. The practice database is generated from a fixed seed and is not drawn from
+any real safety database. Event terms come from the app-made Study Medical Dictionary (SMD),
+not MedDRA, and the list of designated medical events is app-made. The software is not a
+validated pharmacovigilance system and is not regulatory or medical advice. It is not
+affiliated with or endorsed by EMA, the European Commission, the FDA, CDSCO, ICH, CIOMS or any
+other authority or vendor. Guideline and regulation names are used for their factual meaning.
+
+This software bundles:
+- React and React DOM (MIT License), Copyright (c) Meta Platforms, Inc. and affiliates.
+- Tailwind CSS (MIT License), Copyright (c) Tailwind Labs, Inc.
+- clsx (MIT License), tailwind-merge (MIT License), class-variance-authority (Apache-2.0).
